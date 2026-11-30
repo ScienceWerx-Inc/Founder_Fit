@@ -4,6 +4,7 @@ import { generateWithGemini } from "@/lib/narrative/gemini";
 import { handleNarrativeRequest } from "@/lib/narrative/handler";
 import { consumeNarrativeQuota, narrativeDailyLimitFromEnv } from "@/lib/narrative/quota";
 import { recordError } from "@/lib/observability";
+import { reportAccessCheck } from "@/lib/payments/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,5 +37,6 @@ export function POST(req: Request) {
     // Locally the Admin SDK may have no credentials (e.g. Gemini Developer API mode); production fails closed.
     allowWhenQuotaUnavailable: process.env.NODE_ENV !== "production",
     generate,
+    hasReportAccess: reportAccessCheck(),
   });
 }

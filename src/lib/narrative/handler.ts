@@ -21,7 +21,14 @@ export type NarrativeDeps = {
   /** Development only: if the quota store can't be reached, allow the call instead of answering 503. */
   allowWhenQuotaUnavailable?: boolean;
   generate: (systemPrompt: string, userPrompt: string) => Promise<string>;
+  /**
+   * Set only when the paywall is on (FOUNDERFIT_PAYWALL=on): whether this user has paid for the full
+   * report of this saved assessment. Unset, the narrative is free exactly as before payments existed.
+   */
+  hasReportAccess?: (uid: string, assessmentId: string) => Promise<boolean>;
 };
+
+const ASSESSMENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function json(status: number, body: Record<string, unknown>, headers: Record<string, string> = {}): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -68,6 +75,21 @@ export async function handleNarrativeRequest(req: Request, deps: NarrativeDeps):
   }
   const input = parseInput(body);
   if (!input) return json(400, { error: "invalid_request" });
+
+  // Paywall (only when configured): checked before the quota so an unpaid call costs nothing.
+  if (deps.hasReportAccess) {
+    const assessmentId = (body as Record<string, unknown>).assessmentId;
+    let paid = false;
+    try {
+      paid = typeof assessmentId === "string" && ASSESSMENT_ID.test(assessmentId) && (await deps.hasReportAccess(claims.uid, assessmentId));
+    } catch (e) {
+      console.error("Report access check failed:", e);
+      return json(503, { error: "entitlement_unavailable" });
+    }
+    if (!paid) {
+      return json(402, { error: "payment_required", message: "Unlock the full report for this assessment to generate the AI narrative." });
+    }
+  }
 
   // Counted after validation (malformed requests never reach the model) and before the model call
   // (a failed generation still cost money, so it counts).

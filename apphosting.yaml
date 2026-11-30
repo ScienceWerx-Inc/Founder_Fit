@@ -1,7 +1,8 @@
 # Firebase App Hosting config for founder-fit-6a455 (backend "founder-fit" in us-east4; the region is fixed when a backend is created).
 # Docs: https://firebase.google.com/docs/app-hosting/configure
 # Vertex AI uses the backend's service account (ADC). GEMINI_API_KEY is local-dev only and must never be added.
-# The only secret is OBSERVABILITY_TOKEN, held in Cloud Secret Manager (never its value here).
+# Secrets (OBSERVABILITY_TOKEN, CONNECT_KEY, stripe-secret-key, stripe-webhook-secret) are held in Cloud
+# Secret Manager and referenced by name; their values never appear here.
 
 runConfig:
   minInstances: 0
@@ -75,3 +76,29 @@ env:
   - variable: CONNECT_CALLERS
     value: "istartup:09bef6c8aa1dd4ab2a37c617a85ce2cd986c1d73d0e4eb765a4d204695ef87b1:summary"
     availability: [RUNTIME]
+
+  # Stripe payments (see README "Payments"). The paywall is OFF: with FOUNDERFIT_PAYWALL "off" the AI
+  # narrative and PDF export stay free for every allowed user and checkout sells nothing.
+  # Both Stripe secrets must exist in Secret Manager before this deploys, or the rollout fails:
+  #   firebase apphosting:secrets:set stripe-secret-key       (Stripe secret key, sk_live_… or sk_test_…)
+  #   firebase apphosting:secrets:set stripe-webhook-secret   (signing secret of the /api/webhooks/stripe endpoint, whsec_…)
+  #   firebase apphosting:secrets:grantaccess stripe-secret-key --backend founder-fit
+  #   firebase apphosting:secrets:grantaccess stripe-webhook-secret --backend founder-fit
+  - variable: STRIPE_SECRET_KEY
+    secret: stripe-secret-key
+    availability: [RUNTIME]
+  - variable: STRIPE_WEBHOOK_SECRET
+    secret: stripe-webhook-secret
+    availability: [RUNTIME]
+  # "on" requires a paid "FounderFit full report" (per assessment) for the AI narrative and PDF export.
+  - variable: FOUNDERFIT_PAYWALL
+    value: "off"
+    availability: [RUNTIME]
+  - variable: PAYMENTS_CURRENCY
+    value: usd
+    availability: [RUNTIME]
+  # No price has been decided yet. Unset, the report uses the PLACEHOLDER price of 4900 cents ($49.00)
+  # from src/lib/payments/products.ts. Set the real price here before turning the paywall on:
+  # - variable: FOUNDERFIT_REPORT_PRICE_CENTS
+  #   value: "4900"
+  #   availability: [RUNTIME]
