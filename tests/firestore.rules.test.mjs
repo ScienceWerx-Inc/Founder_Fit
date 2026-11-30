@@ -151,3 +151,21 @@ describe("narrativeUsage (server-only daily counters)", () => {
     await assertFails(getDocs(collection(anon(), "narrativeUsage")));
   });
 });
+
+describe("purchases (server-only Stripe entitlements)", () => {
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "purchases/stripe_cs_test_1"), { uid: "alice", product: "report", assessmentId: "a1", status: "pending" });
+    })
+  );
+  test("the buyer can't read, mark paid, delete or create a purchase", async () => {
+    await assertFails(getDoc(doc(alice(), "purchases/stripe_cs_test_1")));
+    await assertFails(updateDoc(doc(alice(), "purchases/stripe_cs_test_1"), { status: "paid" }));
+    await assertFails(deleteDoc(doc(alice(), "purchases/stripe_cs_test_1")));
+    await assertFails(setDoc(doc(alice(), "purchases/mock_alice_report_a1"), { uid: "alice", product: "report", assessmentId: "a1", status: "paid" }));
+  });
+  test("nobody can list the collection", async () => {
+    await assertFails(getDocs(collection(alice(), "purchases")));
+    await assertFails(getDocs(collection(anon(), "purchases")));
+  });
+});

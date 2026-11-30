@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import type { Firestore } from "firebase/firestore";
 
 // Bump together with assessmentFields() in firestore.rules whenever the doc shape changes.
@@ -49,4 +49,30 @@ export async function saveNarrative(db: Firestore, uid: string, assessmentId: st
     narrative: narrative.slice(0, MAX_NARRATIVE),
     updatedAt: serverTimestamp(),
   });
+}
+
+export type SavedAssessment = {
+  id: string;
+  candidateName: string;
+  assetId: string;
+  assetName: string;
+  context: Record<string, string>;
+  report: NewAssessment["output"];
+  narrative: string | null;
+};
+
+/** Reads back one of the user's saved assessments (e.g. after returning from Stripe Checkout); null if missing. */
+export async function loadAssessment(db: Firestore, uid: string, assessmentId: string): Promise<SavedAssessment | null> {
+  const snap = await getDoc(doc(db, "users", uid, "assessments", assessmentId));
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return {
+    id: snap.id,
+    candidateName: d.candidateName ?? "",
+    assetId: d.assetId,
+    assetName: d.assetName,
+    context: d.context ?? {},
+    report: d.report,
+    narrative: typeof d.narrative === "string" ? d.narrative : null,
+  };
 }
